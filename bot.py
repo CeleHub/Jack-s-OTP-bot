@@ -11,7 +11,19 @@ from database import (
     get_user_subscription_details
 )
 from email_reader import fetch_otp
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
+
+def get_admin_keyboard():
+    markup = ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
+    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/addadmin'))
+    return markup
+
+def get_user_keyboard():
+    markup = ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/myid'))
+    return markup
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
 init_db()
@@ -65,18 +77,29 @@ def handle_otp_fetch(message, chat_id, service):
 
 @bot.message_handler(commands=['start'])
 def start(message):
+    chat_id = message.chat.id
+    markup = get_admin_keyboard() if is_admin(chat_id) else get_user_keyboard()
+    
     bot.reply_to(
         message,
-        f"Welcome.\n\nYour Chat ID is: `{message.chat.id}`\n\n"
+        f"Welcome.\n\nYour Chat ID is: `{chat_id}`\n\n"
         "Send this ID to the admin to get access.\n"
         "Once authorized, use /getotp to request your code.",
-        parse_mode="Markdown"
+        parse_mode="Markdown",
+        reply_markup=markup
     )
 
 
 @bot.message_handler(commands=['myid'])
 def my_id(message):
-    bot.reply_to(message, f"Your Chat ID: `{message.chat.id}`", parse_mode="Markdown")
+    chat_id = message.chat.id
+    markup = get_admin_keyboard() if is_admin(chat_id) else get_user_keyboard()
+    bot.reply_to(
+        message, 
+        f"Your Chat ID: `{chat_id}`", 
+        parse_mode="Markdown",
+        reply_markup=markup
+    )
 
 
 @bot.message_handler(commands=['addadmin'])
