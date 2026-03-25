@@ -42,6 +42,12 @@ def init_db():
             added_on TEXT DEFAULT (DATE('now'))
         )
     ''')
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS user_settings (
+            chat_id INTEGER PRIMARY KEY,
+            language TEXT DEFAULT 'en'
+        )
+    ''')
     conn.commit()
     conn.close()
 
@@ -236,3 +242,18 @@ def is_admin_in_db(chat_id):
     result = c.fetchone()
     conn.close()
     return result is not None
+
+def set_user_language(chat_id, language):
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute("INSERT OR REPLACE INTO user_settings (chat_id, language) VALUES (?, ?)", (chat_id, language))
+    conn.commit()
+    conn.close()
+
+def get_user_language(chat_id):
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute("SELECT language FROM user_settings WHERE chat_id = ?", (chat_id,))
+    row = c.fetchone()
+    conn.close()
+    return row[0] if row else 'en'

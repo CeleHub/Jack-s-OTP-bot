@@ -8,39 +8,54 @@ from database import (
     get_user_services, get_user_account_by_service,
     list_users, switch_user_account,
     add_admin, remove_admin, list_admins, is_admin_in_db,
-    get_user_subscription_details, update_account
+    get_user_subscription_details, update_account,
+    get_user_language, set_user_language
 )
 from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
+from translations import STRINGS
 
-def get_super_admin_keyboard():
+def get_text(chat_id, key, **kwargs):
+    lang = get_user_language(chat_id)
+    res = STRINGS.get(lang, STRINGS['en']).get(key, STRINGS['en'][key])
+    if kwargs:
+        return res.format(**kwargs)
+    return res
+
+def get_super_admin_keyboard(chat_id):
+    lang = get_user_language(chat_id)
+    s = STRINGS[lang]
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
     # Customer Section
-    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
-    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
+    markup.row(KeyboardButton(s['btn_customer']), KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
+    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
     # Admin Section
-    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
-    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/editaccount'))
-    markup.row(KeyboardButton('/assignaccount'), KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'))
-    markup.row(KeyboardButton('/deleteaccount'), KeyboardButton('/removeuser'))
+    markup.row(KeyboardButton(s['btn_admin']), KeyboardButton(s['btn_listusers']), KeyboardButton(s['btn_listaccounts']), KeyboardButton(s['btn_listadmins']))
+    markup.row(KeyboardButton(s['btn_adduser']), KeyboardButton(s['btn_addaccount']), KeyboardButton(s['btn_editaccount']))
+    markup.row(KeyboardButton(s['btn_assignaccount']), KeyboardButton(s['btn_revokeaccount']), KeyboardButton(s['btn_switchaccount']))
+    markup.row(KeyboardButton(s['btn_deleteaccount']), KeyboardButton(s['btn_removeuser']))
     # Super Admin Section
-    markup.row(KeyboardButton('👑 SUPER ADMIN:'), KeyboardButton('/addadmin'), KeyboardButton('/removeadmin'))
+    markup.row(KeyboardButton(s['btn_super_admin']), KeyboardButton(s['btn_addadmin']), KeyboardButton(s['btn_removeadmin']))
     return markup
 
-def get_admin_keyboard():
+def get_admin_keyboard(chat_id):
+    lang = get_user_language(chat_id)
+    s = STRINGS[lang]
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
-    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
-    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
-    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/editaccount'))
-    markup.row(KeyboardButton('/assignaccount'), KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'))
-    markup.row(KeyboardButton('/deleteaccount'), KeyboardButton('/removeuser'))
+    markup.row(KeyboardButton(s['btn_customer']), KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
+    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
+    markup.row(KeyboardButton(s['btn_admin']), KeyboardButton(s['btn_listusers']), KeyboardButton(s['btn_listaccounts']), KeyboardButton(s['btn_listadmins']))
+    markup.row(KeyboardButton(s['btn_adduser']), KeyboardButton(s['btn_addaccount']), KeyboardButton(s['btn_editaccount']))
+    markup.row(KeyboardButton(s['btn_assignaccount']), KeyboardButton(s['btn_revokeaccount']), KeyboardButton(s['btn_switchaccount']))
+    markup.row(KeyboardButton(s['btn_deleteaccount']), KeyboardButton(s['btn_removeuser']))
     return markup
 
-def get_user_keyboard():
+def get_user_keyboard(chat_id):
+    lang = get_user_language(chat_id)
+    s = STRINGS[lang]
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
-    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
+    markup.row(KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
+    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
     return markup
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
@@ -63,68 +78,86 @@ def handle_otp_fetch(message, chat_id, service):
     if not account:
         return bot.reply_to(
             message,
-            f"You do not have access to {service.title()} or your subscription has expired."
+            get_text(chat_id, 'usage_getotp', service=service.title(), supported=', '.join(SUPPORTED_SERVICES))
         )
 
     email_addr, app_password, imap_server, service, label = account
 
     bot.send_message(
         ADMIN_CHAT_ID,
-        f"OTP requested by:\nName: {message.from_user.first_name}\n"
-        f"Username: @{message.from_user.username}\nChat ID: `{chat_id}`\nService: {service}",
+        get_text(ADMIN_CHAT_ID, 'otp_requested_by', name=message.from_user.first_name, username=message.from_user.username, chat_id=chat_id, service=service),
         parse_mode="Markdown"
     )
 
-    bot.reply_to(message, f"Fetching your {service.title()} OTP, please wait...")
+    bot.reply_to(message, get_text(chat_id, 'fetching_otp', service=service.title()))
 
     for _ in range(6):
         otp = fetch_otp(email_addr, app_password, imap_server, service)
         if otp:
             return bot.reply_to(
                 message,
-                f"Your {service.title()} OTP:\n\n`{otp}`\n\nThis code expires soon.",
+                get_text(chat_id, 'otp_found', service=service.title(), otp=otp),
                 parse_mode="Markdown"
             )
         time.sleep(5)
 
     bot.reply_to(
         message,
-        f"No OTP found. Trigger the {service.title()} login first, then try again."
+        get_text(chat_id, 'no_otp_found', service=service.title())
     )
 
 
-@bot.message_handler(commands=['start'])
+@bot.message_handler(commands=['start', 'language'])
 def start(message):
     chat_id = message.chat.id
+    markup = InlineKeyboardMarkup()
+    markup.add(
+        InlineKeyboardButton("English 🇺🇸", callback_data="setlang_en"),
+        InlineKeyboardButton("Español 🇪🇸", callback_data="setlang_es")
+    )
+    bot.reply_to(message, STRINGS['en']['select_language'], reply_markup=markup)
+
+def show_main_menu(message):
+    chat_id = message.chat.id
     if is_super_admin(chat_id):
-        markup = get_super_admin_keyboard()
+        markup = get_super_admin_keyboard(chat_id)
     elif is_admin(chat_id):
-        markup = get_admin_keyboard()
+        markup = get_admin_keyboard(chat_id)
     else:
-        markup = get_user_keyboard()
+        markup = get_user_keyboard(chat_id)
     
     bot.reply_to(
         message,
-        f"Welcome.\n\nYour Chat ID is: `{chat_id}`\n\n"
-        "Send this ID to the admin to get access.\n"
-        "Once authorized, use /getotp to request your code.",
+        get_text(chat_id, 'welcome', chat_id=chat_id),
         parse_mode="Markdown",
         reply_markup=markup
     )
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('setlang_'))
+def set_language_callback(call):
+    lang = call.data.split('_')[1]
+    set_user_language(call.message.chat.id, lang)
+    bot.answer_callback_query(call.id, STRINGS[lang]['lang_selected'])
+    bot.edit_message_text(
+        STRINGS[lang]['lang_selected'],
+        call.message.chat.id,
+        call.message.message_id
+    )
+    show_main_menu(call.message)
 
 
 @bot.message_handler(commands=['myid'])
 def my_id(message):
     chat_id = message.chat.id
     if is_super_admin(chat_id):
-        markup = get_super_admin_keyboard()
+        markup = get_super_admin_keyboard(chat_id)
     elif is_admin(chat_id):
-        markup = get_admin_keyboard()
+        markup = get_admin_keyboard(chat_id)
     else:
-        markup = get_user_keyboard()
+        markup = get_user_keyboard(chat_id)
     bot.reply_to(
         message, 
-        f"Your Chat ID: `{chat_id}`", 
+        get_text(chat_id, 'my_id_display', chat_id=chat_id), 
         parse_mode="Markdown",
         reply_markup=markup
     )
@@ -133,93 +166,81 @@ def help_cmd(message):
     chat_id = message.chat.id
     is_adm = is_admin(chat_id)
     
-    text = "*Available Commands:*\n\n"
-    text += "👤 *User Commands:*\n"
-    text += "• `/start` - Restart the bot and show the main menu\n"
-    text += "• `/getotp` - Request an OTP for a service\n"
-    text += "• `/mysub` - View your active subscriptions and expiry dates\n"
-    text += "• `/myid` - Display your unique Telegram Chat ID\n"
-    text += "• `/help` - Show this help message\n\n"
+    text = get_text(chat_id, 'help_title')
+    text += get_text(chat_id, 'user_cmds')
+    text += get_text(chat_id, 'cmd_start')
+    text += get_text(chat_id, 'cmd_getotp')
+    text += get_text(chat_id, 'cmd_mysub')
+    text += get_text(chat_id, 'cmd_myid')
+    text += get_text(chat_id, 'cmd_help')
+    text += get_text(chat_id, 'cmd_language')
     
     if is_adm:
-        text += "🛠 *Admin Commands:*\n"
-        text += "• `/listusers` - List all authorized users and their plans\n"
-        text += "• `/listaccounts` - List all master accounts in the database\n"
-        text += "• `/listadmins` - List all admins managed by the bot\n"
-        text += "• `/adduser <chat_id> <username> <name>` - Register a new user\n"
-        text += "• `/removeuser <chat_id>` - Completely remove a user from the system\n"
-        text += "• `/addaccount <label> <email> <app_pass> <service>` - Add a master account\n"
-        text += "• `/editaccount <acc_id> <label> <email> <app_pass> <service>` - Update an account\n"
-        text += "• `/deleteaccount <account_id>` - Permanently delete an account from database\n"
-        text += "• `/assignaccount <chat_id> <account_id> <expiry>` - Grant access to a user\n"
-        text += "• `/revokeaccount <chat_id> <account_id>` - Remove a specific service from a user\n"
-        text += "• `/switchaccount <chat_id> <old_id> <new_id>` - Change a user's account for a service\n"
+        text += get_text(chat_id, 'admin_cmds')
+        text += get_text(chat_id, 'cmd_listusers')
+        text += get_text(chat_id, 'cmd_listaccounts')
+        text += get_text(chat_id, 'cmd_listadmins')
+        text += get_text(chat_id, 'cmd_adduser')
+        text += get_text(chat_id, 'cmd_removeuser')
+        text += get_text(chat_id, 'cmd_addaccount')
+        text += get_text(chat_id, 'cmd_editaccount')
+        text += get_text(chat_id, 'cmd_deleteaccount')
+        text += get_text(chat_id, 'cmd_assignaccount')
+        text += get_text(chat_id, 'cmd_revokeaccount')
+        text += get_text(chat_id, 'cmd_switchaccount')
         
         if is_super_admin(chat_id):
-            text += "\n👑 *Super Admin Commands:*\n"
-            text += "• `/addadmin <chat_id> <username> <name>` - Add a new admin\n"
-            text += "• `/removeadmin <chat_id>` - Remove an admin"
+            text += get_text(chat_id, 'super_admin_cmds')
+            text += get_text(chat_id, 'cmd_addadmin')
+            text += get_text(chat_id, 'cmd_removeadmin')
             
     bot.reply_to(message, text, parse_mode="Markdown")
 
 @bot.message_handler(commands=['addadmin'])
 def add_admin_cmd(message):
     if not is_super_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized. Only the super admin can add admins.")
+        return bot.reply_to(message, get_text(message.chat.id, 'super_admin_only'))
     try:
         parts    = message.text.split(maxsplit=3)
-        chat_id  = int(parts[1])
+        chat_id  = int(parts[1].strip('<>'))
         username = parts[2]
         name     = parts[3]
 
         if chat_id == ADMIN_CHAT_ID:
-            return bot.reply_to(message, "That user is already the super admin.")
+            return bot.reply_to(message, get_text(message.chat.id, 'already_super_admin'))
 
         add_admin(chat_id, username, name, added_by=message.chat.id)
         bot.reply_to(
             message,
-            f"Admin added.\nName: {name}\nChat ID: `{chat_id}`",
+            get_text(message.chat.id, 'admin_added', name=name, chat_id=chat_id),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/addadmin <chat_id> <username> <name>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The Telegram Chat ID of the user (e.g., `123456789`)\n"
-            "• `<username>`: The user's Telegram username without the @ (e.g., `jack_bot`)\n"
-            "• `<name>`: The user's name for reference (e.g., `Jack`)\n\n"
-            "Example: `/addadmin 123456789 jack_bot Jack`"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_addadmin'), parse_mode="Markdown")
         print(f"Error adding admin: {e}")
 
 
 @bot.message_handler(commands=['removeadmin'])
 def remove_admin_cmd(message):
     if not is_super_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized. Only the super admin can remove admins.")
+        return bot.reply_to(message, get_text(message.chat.id, 'super_admin_only'))
     try:
-        chat_id = int(message.text.split()[1])
+        chat_id = int(message.text.split()[1].strip('<>'))
 
         if chat_id == ADMIN_CHAT_ID:
-            return bot.reply_to(message, "You cannot remove the super admin.")
+            return bot.reply_to(message, get_text(message.chat.id, 'cannot_remove_super_admin'))
 
         remove_admin(chat_id)
-        bot.reply_to(message, f"Admin `{chat_id}` removed.", parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'admin_removed', chat_id=chat_id), parse_mode="Markdown")
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/removeadmin <chat_id>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The Telegram Chat ID of the admin to remove"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_removeadmin'), parse_mode="Markdown")
         print(f"Error removing admin: {e}")
 
 
 @bot.message_handler(commands=['listadmins'])
 def list_admins_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     admins = list_admins()
     text = f"*Admins:*\n\nID: `{ADMIN_CHAT_ID}` | Super Admin\n"
     for a in admins:
@@ -230,7 +251,7 @@ def list_admins_cmd(message):
 @bot.message_handler(commands=['addaccount'])
 def add_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts      = message.text.split(maxsplit=4)
         label      = parts[1]
@@ -241,33 +262,24 @@ def add_account_cmd(message):
         if service not in SUPPORTED_SERVICES:
             return bot.reply_to(
                 message,
-                f"Unsupported service. Choose from: {', '.join(SUPPORTED_SERVICES)}"
+                get_text(message.chat.id, 'usage_getotp', service=service.title(), supported=', '.join(SUPPORTED_SERVICES))
             )
 
         acc_id = add_account(label, email_addr, password, service)
         bot.reply_to(
             message,
-            f"Account added.\nID: `{acc_id}` | Label: {label} | Service: {service}",
+            get_text(message.chat.id, 'account_item', id=acc_id, label=label, email=email_addr, service=service),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/addaccount <label> <email> <app_password> <service>`\n\n"
-            "*Parameters:*\n"
-            "• `<label>`: A reference name for the account (e.g., `NF-Premium-1`)\n"
-            "• `<email>`: The email address used for the account\n"
-            "• `<app_password>`: The 16-character App Password (Gmail) for IMAP access\n"
-            "• `<service>`: One of the supported services (`netflix`, `disney`, `crunchyroll`, `primevideo`)\n\n"
-            "Example: `/addaccount NF1 test@gmail.com abcd efgh ijkl mnop netflix`"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_addaccount'), parse_mode="Markdown")
         print(f"Error adding account: {e}")
 
 
 @bot.message_handler(commands=['editaccount'])
 def edit_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts      = message.text.split(maxsplit=5)
         account_id = int(parts[1].strip('<>'))
@@ -279,91 +291,69 @@ def edit_account_cmd(message):
         if service not in SUPPORTED_SERVICES:
             return bot.reply_to(
                 message,
-                f"Unsupported service. Choose from: {', '.join(SUPPORTED_SERVICES)}"
+                get_text(message.chat.id, 'usage_getotp', service=service.title(), supported=', '.join(SUPPORTED_SERVICES))
             )
 
         update_account(account_id, label, email_addr, password, service)
         bot.reply_to(
             message,
-            f"✅ Account `{account_id}` updated.\nLabel: {label} | Service: {service}",
+            get_text(message.chat.id, 'account_updated', id=account_id, label=label, service=service),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/editaccount <acc_id> <label> <email> <app_pass> <service>`\n\n"
-            "*Parameters:*\n"
-            "• `<acc_id>`: The ID of the account to edit (find it via `/listaccounts`)\n"
-            "• `<label>`: New label for the account\n"
-            "• `<email>`: New email for the account\n"
-            "• `<app_pass>`: New 16-character App Password\n"
-            "• `<service>`: One of the supported services (`netflix`, `disney`, `crunchyroll`, `primevideo`)\n\n"
-            "Example: `/editaccount 5 NF1 updated@gmail.com abcd efgh ijkl mnop netflix`"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_editaccount'), parse_mode="Markdown")
         print(f"Error editing account: {e}")
 
 
 @bot.message_handler(commands=['listaccounts'])
 def list_accounts_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     accounts = list_accounts()
     if not accounts:
-        return bot.reply_to(message, "No accounts found.")
-    text = "*Accounts:*\n\n"
+        return bot.reply_to(message, get_text(message.chat.id, 'no_accounts_found'))
+    text = get_text(message.chat.id, 'accounts_title')
     for a in accounts:
-        text += f"ID: `{a[0]}` | {a[1]} | {a[2]} | {a[3]}\n"
+        text += get_text(message.chat.id, 'account_item', id=a[0], label=a[1], email=a[2], service=a[3])
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
 @bot.message_handler(commands=['deleteaccount'])
 def delete_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         account_id = int(message.text.split()[1].strip('<>'))
         delete_account(account_id)
-        bot.reply_to(message, f"Account `{account_id}` deleted.", parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'account_deleted', id=account_id), parse_mode="Markdown")
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/deleteaccount <account_id>`\n\n"
-            "*Parameters:*\n"
-            "• `<account_id>`: The unique ID of the account (find it via `/listaccounts`)"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_deleteaccount'), parse_mode="Markdown")
         print(f"Error deleting account: {e}")
 
 
 @bot.message_handler(commands=['adduser'])
 def add_user_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts    = message.text.split(maxsplit=3)
-        chat_id  = int(parts[1])
+        chat_id  = int(parts[1].strip('<>'))
         username = parts[2]
         name     = parts[3]
         add_user(chat_id, username, name)
         bot.reply_to(
             message,
-            f"User {name} registered.\nUse /assignaccount to give them service access."
+            get_text(message.chat.id, 'user_registered', name=name)
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/adduser <chat_id> <username> <name>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The Telegram Chat ID of the user (obtainable via `/start` by the user)\n"
-            "• `<username>`: The user's Telegram username without the @\n"
-            "• `<name>`: The user's display name"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_adduser'), parse_mode="Markdown")
         print(f"Error adding user: {e}")
 
 
 @bot.message_handler(commands=['assignaccount'])
 def assign_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts      = message.text.split()
         chat_id    = int(parts[1].strip('<>'))
@@ -372,25 +362,18 @@ def assign_account_cmd(message):
         assign_account(chat_id, account_id, expiry)
         bot.reply_to(
             message,
-            f"Account ID `{account_id}` assigned to user `{chat_id}`.\nExpires: {expiry}",
+            get_text(message.chat.id, 'account_assigned', acc_id=account_id, chat_id=chat_id, expiry=expiry),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/assignaccount <chat_id> <account_id> <expiry>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The user's Telegram Chat ID\n"
-            "• `<account_id>`: The unique ID of the account to assign\n"
-            "• `<expiry>`: The expiry date in `YYYY-MM-DD` format (e.g., `2026-12-31`)"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_assignaccount'), parse_mode="Markdown")
         print(f"Error assigning account: {e}")
 
 
 @bot.message_handler(commands=['revokeaccount'])
 def revoke_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts      = message.text.split()
         chat_id    = int(parts[1].strip('<>'))
@@ -398,60 +381,48 @@ def revoke_account_cmd(message):
         revoke_account(chat_id, account_id)
         bot.reply_to(
             message,
-            f"Account `{account_id}` revoked from user `{chat_id}`.",
+            get_text(message.chat.id, 'account_revoked', acc_id=account_id, chat_id=chat_id),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/revokeaccount <chat_id> <account_id>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The user's Telegram Chat ID\n"
-            "• `<account_id>`: The unique ID of the account to revoke access from"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_revokeaccount'), parse_mode="Markdown")
         print(f"Error revoking account: {e}")
 
 
 @bot.message_handler(commands=['removeuser'])
 def remove_user_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
-        chat_id = int(message.text.split()[1])
+        chat_id = int(message.text.split()[1].strip('<>'))
         remove_user(chat_id)
         bot.reply_to(
             message,
-            f"User `{chat_id}` and all their access removed.",
+            get_text(message.chat.id, 'user_removed', chat_id=chat_id),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/removeuser <chat_id>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The Telegram Chat ID of the user to remove from the system"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_removeuser'), parse_mode="Markdown")
         print(f"Error removing user: {e}")
 
 
 @bot.message_handler(commands=['listusers'])
 def list_users_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     users = list_users()
     if not users:
-        return bot.reply_to(message, "No users found.")
-    text = "*Authorized Users:*\n\n"
+        return bot.reply_to(message, get_text(message.chat.id, 'no_users_found'))
+    text = get_text(message.chat.id, 'authorized_users_title')
     for u in users:
-        text += f"👤 `{u[2]}` (@{u[1]}) | ID: `{u[0]}`\n"
-        text += f"└ 🎫 `{u[5].upper()}` ({u[4]}) | ⌛ `{u[3]}`\n\n"
+        text += get_text(message.chat.id, 'user_item', chat_id=u[0], username=u[1], name=u[2], expiry=u[3], label=u[4], service=u[5].upper())
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
 @bot.message_handler(commands=['switchaccount'])
 def switch_account_cmd(message):
     if not is_admin(message.chat.id):
-        return bot.reply_to(message, "Not authorized.")
+        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
     try:
         parts          = message.text.split()
         chat_id        = int(parts[1].strip('<>'))
@@ -460,18 +431,11 @@ def switch_account_cmd(message):
         switch_user_account(chat_id, old_account_id, new_account_id)
         bot.reply_to(
             message,
-            f"User `{chat_id}` switched from account `{old_account_id}` to `{new_account_id}`.",
+            get_text(message.chat.id, 'account_switched', chat_id=chat_id, old_id=old_account_id, new_id=new_account_id),
             parse_mode="Markdown"
         )
     except Exception as e:
-        msg_text = (
-            "❌ *Usage:* `/switchaccount <chat_id> <old_account_id> <new_account_id>`\n\n"
-            "*Parameters:*\n"
-            "• `<chat_id>`: The user's Telegram Chat ID\n"
-            "• `<old_account_id>`: The ID of the current account assigned to the user\n"
-            "• `<new_account_id>`: The ID of the new account to assign as a replacement"
-        )
-        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        bot.reply_to(message, get_text(message.chat.id, 'usage_switchaccount'), parse_mode="Markdown")
         print(f"Error switching account: {e}")
 
 
@@ -480,11 +444,11 @@ def my_sub(message):
     chat_id = message.chat.id
     subs = get_user_subscription_details(chat_id)
     if not subs:
-        return bot.reply_to(message, "You have no active subscriptions.")
+        return bot.reply_to(message, get_text(chat_id, 'no_subs'))
 
-    text = "*Your Active Subscriptions:*\n\n"
+    text = get_text(chat_id, 'your_subs')
     for s_name, label, expiry in subs:
-        text += f"✅ *{s_name.upper()}*\n└ Label: `{label}` | Expires: `{expiry}`\n\n"
+        text += get_text(chat_id, 'sub_item', service=s_name.upper(), label=label, expiry=expiry)
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
@@ -496,11 +460,7 @@ def get_otp(message):
     if len(parts) >= 2:
         service = parts[1].lower()
         if service not in SUPPORTED_SERVICES:
-            msg_text = (
-                f"❌ *Unknown service:* `{service}`\n\n"
-                f"*Supported services:* `{', '.join(SUPPORTED_SERVICES)}`"
-            )
-            return bot.reply_to(message, msg_text, parse_mode="Markdown")
+            return bot.reply_to(message, get_text(chat_id, 'usage_getotp', service=service.title(), supported=', '.join(SUPPORTED_SERVICES)), parse_mode="Markdown")
         return handle_otp_fetch(message, chat_id, service)
 
     services = get_user_services(chat_id)
@@ -508,7 +468,7 @@ def get_otp(message):
     if not services:
         return bot.reply_to(
             message,
-            "You are not authorized or your subscription has expired. Contact the admin."
+            get_text(chat_id, 'not_authorized_user')
         )
 
     if len(services) == 1:
@@ -523,7 +483,7 @@ def get_otp(message):
 
     bot.reply_to(
         message,
-        "Select the service you want to get an OTP for:",
+        get_text(chat_id, 'select_service'),
         reply_markup=markup
     )
 
@@ -531,8 +491,57 @@ def get_otp(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith('otp_'))
 def callback_otp(call):
     service = call.data.split('_')[1]
-    bot.answer_callback_query(call.id, f"Fetching {service.title()} OTP...")
+    bot.answer_callback_query(call.id, get_text(call.message.chat.id, 'fetching_otp', service=service.title()))
     handle_otp_fetch(call.message, call.message.chat.id, service)
+
+
+@bot.message_handler(func=lambda message: True)
+def handle_text_buttons(message):
+    chat_id = message.chat.id
+    lang = get_user_language(chat_id)
+    text = message.text
+    
+    # We check both English and Spanish translations to be safe,
+    # but primarily we check the user's current language.
+    # This maps button text to functions.
+    
+    for l in ['en', 'es']:
+        s = STRINGS[l]
+        if text == s['btn_start'] or text == s['btn_language']:
+            return start(message)
+        elif text == s['btn_getotp']:
+            return get_otp(message)
+        elif text == s['btn_mysub']:
+            return my_sub(message)
+        elif text == s['btn_myid']:
+            return my_id(message)
+        elif text == s['btn_help']:
+            return help_cmd(message)
+        
+        # Admin buttons
+        if is_admin(chat_id):
+            if text == s['btn_listusers']:
+                return list_users_cmd(message)
+            elif text == s['btn_listaccounts']:
+                return list_accounts_cmd(message)
+            elif text == s['btn_listadmins']:
+                return list_admins_cmd(message)
+            
+            # Action buttons that expect arguments (show usage)
+            cmd_map = {
+                s['btn_adduser']: add_user_cmd,
+                s['btn_addaccount']: add_account_cmd,
+                s['btn_editaccount']: edit_account_cmd,
+                s['btn_assignaccount']: assign_account_cmd,
+                s['btn_revokeaccount']: revoke_account_cmd,
+                s['btn_switchaccount']: switch_account_cmd,
+                s['btn_deleteaccount']: delete_account_cmd,
+                s['btn_removeuser']: remove_user_cmd,
+                s['btn_addadmin']: add_admin_cmd,
+                s['btn_removeadmin']: remove_admin_cmd
+            }
+            if text in cmd_map:
+                return cmd_map[text](message)
 
 
 if __name__ == "__main__":
