@@ -1,56 +1,13 @@
-import psycopg2
-import dj_database_url
-from config import DATABASE_URL
-import time
-import logging
+import sqlite3
 
-logger = logging.getLogger(__name__)
-
-def get_connection():
-    """Helper to get a connection from the DATABASE_URL with retry logic."""
-    retries = 5
-    while retries > 0:
-        try:
-            # Ensure the scheme is 'postgres://' for psycopg2 if it starts with 'postgresql://'
-            clean_url = DATABASE_URL
-            if clean_url.startswith("postgresql://"):
-                clean_url = clean_url.replace("postgresql://", "postgres://", 1)
-            
-            # Using connect(url) is the most standard way for psycopg2
-            return psycopg2.connect(clean_url)
-        except Exception as e:
-            # Fallback to dj_database_url if the direct string fails
-            try:
-                config = dj_database_url.config(default=DATABASE_URL)
-                params = {
-                    'dbname': config.get('NAME'),
-                    'user': config.get('USER'),
-                    'password': config.get('PASSWORD'),
-                    'host': config.get('HOST'),
-                    'port': config.get('PORT'),
-                }
-                params = {k: v for k, v in params.items() if v is not None}
-                if params:
-                    return psycopg2.connect(**params)
-            except:
-                pass
-                
-            logger.error(f"Database connection error: {e}. Retrying... ({6-retries}/5)")
-            time.sleep(3)
-            retries -= 1
-    raise Exception("Could not connect to the database. Please check if your DATABASE_URL is correct.")
-
-def release_connection(conn):
-    if conn:
-        conn.close()
+DB = "users.db"
 
 def init_db():
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    # accounts table
     c.execute('''
         CREATE TABLE IF NOT EXISTS accounts (
-            id SERIAL PRIMARY KEY,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             label TEXT,
             email TEXT,
             app_password TEXT,
@@ -58,256 +15,245 @@ def init_db():
             service TEXT DEFAULT 'netflix'
         )
     ''')
-    # authorized_users table
     c.execute('''
         CREATE TABLE IF NOT EXISTS authorized_users (
-            chat_id BIGINT PRIMARY KEY,
+            chat_id INTEGER PRIMARY KEY,
             username TEXT,
             name TEXT,
-            added_on DATE DEFAULT CURRENT_DATE
+            added_on TEXT DEFAULT (DATE('now'))
         )
     ''')
-    # user_accounts table
     c.execute('''
         CREATE TABLE IF NOT EXISTS user_accounts (
-            chat_id BIGINT,
+            chat_id INTEGER,
             account_id INTEGER,
-            expiry_date DATE,
+            expiry_date TEXT,
             PRIMARY KEY (chat_id, account_id),
             FOREIGN KEY (chat_id) REFERENCES authorized_users(chat_id),
             FOREIGN KEY (account_id) REFERENCES accounts(id)
         )
     ''')
-    # admins table
     c.execute('''
         CREATE TABLE IF NOT EXISTS admins (
-            chat_id BIGINT PRIMARY KEY,
+            chat_id INTEGER PRIMARY KEY,
             username TEXT,
             name TEXT,
-            added_by BIGINT,
-            added_on DATE DEFAULT CURRENT_DATE
+            added_by INTEGER,
+            added_on TEXT DEFAULT (DATE('now'))
         )
     ''')
-    # user_settings table
     c.execute('''
         CREATE TABLE IF NOT EXISTS user_settings (
-            chat_id BIGINT PRIMARY KEY,
+            chat_id INTEGER PRIMARY KEY,
             language TEXT DEFAULT 'en'
         )
     ''')
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def add_account(label, email, app_password, service, imap_server="imap.gmail.com"):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute(
-        "INSERT INTO accounts (label, email, app_password, imap_server, service) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        "INSERT INTO accounts (label, email, app_password, imap_server, service) VALUES (?, ?, ?, ?, ?)",
         (label, email, app_password, imap_server, service.lower())
     )
-    account_id = c.fetchone()[0]
     conn.commit()
-    release_connection(conn)
+    account_id = c.lastrowid
+    conn.close()
     return account_id
 
 
 def list_accounts():
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute("SELECT id, label, email, service FROM accounts")
     rows = c.fetchall()
-    release_connection(conn)
+    conn.close()
     return rows
 
 
 def update_account(account_id, label, email, app_password, service, imap_server="imap.gmail.com"):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
         UPDATE accounts
-        SET label = %s, email = %s, app_password = %s, service = %s, imap_server = %s
-        WHERE id = %s
+        SET label = ?, email = ?, app_password = ?, service = ?, imap_server = ?
+        WHERE id = ?
     ''', (label, email, app_password, service.lower(), imap_server, account_id))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def delete_account(account_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute("DELETE FROM user_accounts WHERE account_id = %s", (account_id,))
-    c.execute("DELETE FROM accounts WHERE id = %s", (account_id,))
+    c.execute("DELETE FROM user_accounts WHERE account_id = ?", (account_id,))
+    c.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def add_user(chat_id, username, name):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
-        INSERT INTO authorized_users (chat_id, username, name)
-        VALUES (%s, %s, %s)
-        ON CONFLICT (chat_id) DO UPDATE SET username = EXCLUDED.username, name = EXCLUDED.name
+        INSERT OR REPLACE INTO authorized_users (chat_id, username, name)
+        VALUES (?, ?, ?)
     ''', (chat_id, username, name))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def assign_account(chat_id, account_id, expiry_date):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
-        INSERT INTO user_accounts (chat_id, account_id, expiry_date)
-        VALUES (%s, %s, %s)
-        ON CONFLICT (chat_id, account_id) DO UPDATE SET expiry_date = EXCLUDED.expiry_date
+        INSERT OR REPLACE INTO user_accounts (chat_id, account_id, expiry_date)
+        VALUES (?, ?, ?)
     ''', (chat_id, account_id, expiry_date))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def revoke_account(chat_id, account_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute(
-        "DELETE FROM user_accounts WHERE chat_id = %s AND account_id = %s",
+        "DELETE FROM user_accounts WHERE chat_id = ? AND account_id = ?",
         (chat_id, account_id)
     )
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def remove_user(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute("DELETE FROM user_accounts WHERE chat_id = %s", (chat_id,))
-    c.execute("DELETE FROM authorized_users WHERE chat_id = %s", (chat_id,))
+    c.execute("DELETE FROM user_accounts WHERE chat_id = ?", (chat_id,))
+    c.execute("DELETE FROM authorized_users WHERE chat_id = ?", (chat_id,))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def get_user_services(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
         SELECT a.id, a.service, a.label
         FROM user_accounts ua
         JOIN accounts a ON ua.account_id = a.id
-        WHERE ua.chat_id = %s AND ua.expiry_date >= CURRENT_DATE
+        WHERE ua.chat_id = ? AND ua.expiry_date >= DATE('now')
     ''', (chat_id,))
     rows = c.fetchall()
-    release_connection(conn)
+    conn.close()
     return rows
 
 
 def get_user_account_by_service(chat_id, service):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
         SELECT a.email, a.app_password, a.imap_server, a.service, a.label
         FROM user_accounts ua
         JOIN accounts a ON ua.account_id = a.id
-        WHERE ua.chat_id = %s
-        AND LOWER(a.service) = LOWER(%s)
-        AND ua.expiry_date >= CURRENT_DATE
+        WHERE ua.chat_id = ?
+        AND LOWER(a.service) = LOWER(?)
+        AND ua.expiry_date >= DATE('now')
     ''', (chat_id, service))
     result = c.fetchone()
-    release_connection(conn)
+    conn.close()
     return result
 
 
 def list_users():
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
-        SELECT u.chat_id, u.username, u.name, ua.expiry_date, a.label, a.service, u.added_on
+        SELECT u.chat_id, u.username, u.name, ua.expiry_date, a.label, a.service
         FROM authorized_users u
         LEFT JOIN user_accounts ua ON u.chat_id = ua.chat_id
         LEFT JOIN accounts a ON ua.account_id = a.id
         ORDER BY u.name, a.service
     ''')
     rows = c.fetchall()
-    release_connection(conn)
+    conn.close()
     return rows
 
 
 def switch_user_account(chat_id, old_account_id, new_account_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
-        UPDATE user_accounts SET account_id = %s
-        WHERE chat_id = %s AND account_id = %s
+        UPDATE user_accounts SET account_id = ?
+        WHERE chat_id = ? AND account_id = ?
     ''', (new_account_id, chat_id, old_account_id))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def add_admin(chat_id, username, name, added_by):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
-        INSERT INTO admins (chat_id, username, name, added_by)
-        VALUES (%s, %s, %s, %s)
-        ON CONFLICT (chat_id) DO UPDATE SET username = EXCLUDED.username, name = EXCLUDED.name, added_by = EXCLUDED.added_by
+        INSERT OR REPLACE INTO admins (chat_id, username, name, added_by)
+        VALUES (?, ?, ?, ?)
     ''', (chat_id, username, name, added_by))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def remove_admin(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute("DELETE FROM admins WHERE chat_id = %s", (chat_id,))
+    c.execute("DELETE FROM admins WHERE chat_id = ?", (chat_id,))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 
 def list_admins():
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute("SELECT chat_id, username, name, added_by, added_on FROM admins")
     rows = c.fetchall()
-    release_connection(conn)
+    conn.close()
     return rows
 
 
 def get_user_subscription_details(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
     c.execute('''
         SELECT a.service, a.label, ua.expiry_date
         FROM user_accounts ua
         JOIN accounts a ON ua.account_id = a.id
-        WHERE ua.chat_id = %s AND ua.expiry_date >= CURRENT_DATE
+        WHERE ua.chat_id = ? AND ua.expiry_date >= DATE('now')
     ''', (chat_id,))
     rows = c.fetchall()
-    release_connection(conn)
+    conn.close()
     return rows
 
 
 def is_admin_in_db(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute("SELECT 1 FROM admins WHERE chat_id = %s", (chat_id,))
+    c.execute("SELECT 1 FROM admins WHERE chat_id = ?", (chat_id,))
     result = c.fetchone()
-    release_connection(conn)
+    conn.close()
     return result is not None
 
 def set_user_language(chat_id, language):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute('''
-        INSERT INTO user_settings (chat_id, language) 
-        VALUES (%s, %s)
-        ON CONFLICT (chat_id) DO UPDATE SET language = EXCLUDED.language
-    ''', (chat_id, language))
+    c.execute("INSERT OR REPLACE INTO user_settings (chat_id, language) VALUES (?, ?)", (chat_id, language))
     conn.commit()
-    release_connection(conn)
+    conn.close()
 
 def get_user_language(chat_id):
-    conn = get_connection()
+    conn = sqlite3.connect(DB)
     c = conn.cursor()
-    c.execute("SELECT language FROM user_settings WHERE chat_id = %s", (chat_id,))
+    c.execute("SELECT language FROM user_settings WHERE chat_id = ?", (chat_id,))
     row = c.fetchone()
-    release_connection(conn)
+    conn.close()
     return row[0] if row else 'en'

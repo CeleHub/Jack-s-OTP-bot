@@ -1,7 +1,6 @@
+import time
 import telebot
-import logging
-import sys
-from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
+from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID
 from database import (
     init_db,
     add_account, list_accounts, delete_account,
@@ -15,20 +14,6 @@ from database import (
 from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 from translations import STRINGS
-from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
-from flask import Flask, request
-
-# Configure Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout)
-    ]
-)
-logger = logging.getLogger(__name__)
-
-app = Flask(__name__)
 
 def get_text(user_id, key, **kwargs):
     lang = get_user_language(user_id)
@@ -629,50 +614,8 @@ def callback_command_router(call):
     bot.answer_callback_query(call.id)
 
 
-# Empty route for health check
-@app.route('/', methods=['GET'])
-def index():
-    logger.info("Health check ping received.")
-    return "Bot is running...", 200
-
-# Webhook route
-@app.route('/' + TELEGRAM_TOKEN, methods=['POST'])
-def get_message():
-    if request.headers.get('content-type') == 'application/json':
-        json_string = request.get_data().decode('utf-8')
-        update = telebot.types.Update.de_json(json_string)
-        logger.info(f"Received update: {update.update_id} from {update.message.from_user.username if update.message else 'unknown'}")
-        bot.process_new_updates([update])
-        return '!', 200
-    else:
-        logger.warning(f"Unauthorized access attempt to webhook from {request.remote_addr}")
-        return 'Forbidden', 403
-
-
 if __name__ == "__main__":
-    logger.info(f"Starting bot on port {PORT}...")
-    
-    # Remove old webhook and set new one
+    # Remove any existing webhook to ensure local polling works
     bot.remove_webhook()
-    
-    if WEBHOOK_URL:
-        # Ensure URL ends with a slash before appending token
-        base_url = WEBHOOK_URL.rstrip('/')
-        full_webhook_url = f"{base_url}/{TELEGRAM_TOKEN}"
-        
-        logger.info(f"Setting webhook to: {base_url}/<TOKEN>")
-        try:
-            bot.set_webhook(url=full_webhook_url)
-            webhook_info = bot.get_webhook_info()
-            logger.info(f"Webhook set! Telegram is using: {webhook_info.url}")
-            if webhook_info.has_custom_certificate:
-                 logger.info("Using custom certificate.")
-            if webhook_info.pending_update_count > 0:
-                 logger.info(f"Pending updates: {webhook_info.pending_update_count}")
-        except Exception as e:
-            logger.error(f"Failed to set webhook: {e}")
-    else:
-        logger.warning("WEBHOOK_URL not set. Running without webhook.")
-    
-    # Start Flask server
-    app.run(host="0.0.0.0", port=PORT)
+    print("Bot is running in polling mode locally...")
+    bot.infinity_polling()
