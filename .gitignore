@@ -1,4 +1,4 @@
-config.py
+# config.py
 users.db
 .venv/
 __pycache__/
