@@ -15,11 +15,19 @@ from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 from translations import STRINGS
 
+def clean_md(text):
+    """Simple helper to escape Markdown-sensitive characters."""
+    if not text: return ""
+    # We escape the characters that usually break Markdown
+    return str(text).replace("_", "\\_").replace("*", "\\*").replace("`", "'")
+
 def get_text(user_id, key, **kwargs):
     lang = get_user_language(user_id)
     res = STRINGS.get(lang, STRINGS['en']).get(key, STRINGS['en'][key])
     if kwargs:
-        return res.format(**kwargs)
+        # We clean any string values passed to the format
+        clean_kwargs = {k: (clean_md(v) if isinstance(v, str) else v) for k, v in kwargs.items()}
+        return res.format(**clean_kwargs)
     return res
 
 def get_super_admin_keyboard(chat_id):
@@ -282,7 +290,7 @@ def list_admins_cmd(message):
     admins = list_admins()
     text = f"*Admins:*\n\nID: `{ADMIN_CHAT_ID}` | Super Admin\n"
     for a in admins:
-        text += f"ID: `{a[0]}` | @{a[1]} | {a[2]} | Added by: `{a[3]}` | On: {a[4]}\n"
+        text += f"ID: `{a[0]}` | @{clean_md(a[1])} | {clean_md(a[2])} | Added by: `{a[3]}` | On: {a[4]}\n"
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
