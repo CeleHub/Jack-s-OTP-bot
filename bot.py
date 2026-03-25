@@ -15,14 +15,15 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 
 def get_admin_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
     markup.row(KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
     markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/addadmin'))
     return markup
 
 def get_user_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/myid'))
+    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/help'), KeyboardButton('/myid'))
     return markup
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
@@ -100,7 +101,35 @@ def my_id(message):
         parse_mode="Markdown",
         reply_markup=markup
     )
-
+@bot.message_handler(commands=['help'])
+def help_cmd(message):
+    chat_id = message.chat.id
+    is_adm = is_admin(chat_id)
+    
+    text = "*Available Commands:*\n\n"
+    text += "👤 *User Commands:*\n"
+    text += "• `/getotp` - Request an OTP for a service\n"
+    text += "• `/mysub` - View your active subscriptions and expiry dates\n"
+    text += "• `/myid` - Display your unique Telegram Chat ID\n"
+    text += "• `/help` - Show this help message\n\n"
+    
+    if is_adm:
+        text += "🛠 *Admin Commands:*\n"
+        text += "• `/listusers` - List all authorized users and their plans\n"
+        text += "• `/listaccounts` - List all master accounts in the database\n"
+        text += "• `/listadmins` - List all admins managed by the bot\n"
+        text += "• `/adduser <chat_id> <username> <name>` - Register a new user\n"
+        text += "• `/removeuser <chat_id>` - Completely remove a user from the system\n"
+        text += "• `/addaccount <label> <email> <app_pass> <service>` - Add a master account\n"
+        text += "• `/assignaccount <chat_id> <account_id> <expiry>` - Grant access to a user\n"
+        text += "• `/revokeaccount <chat_id> <account_id>` - Remove a specific service from a user\n"
+        
+        if is_super_admin(chat_id):
+            text += "\n👑 *Super Admin Commands:*\n"
+            text += "• `/addadmin <chat_id> <username> <name>` - Add a new admin\n"
+            text += "• `/removeadmin <chat_id>` - Remove an admin"
+            
+    bot.reply_to(message, text, parse_mode="Markdown")
 
 @bot.message_handler(commands=['addadmin'])
 def add_admin_cmd(message):
@@ -122,7 +151,15 @@ def add_admin_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/addadmin <chat_id> <username> <name>`\n\nExample: `/addadmin 123456789 jack Jack`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/addadmin <chat_id> <username> <name>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The Telegram Chat ID of the user (e.g., `123456789`)\n"
+            "• `<username>`: The user's Telegram username without the @ (e.g., `jack_bot`)\n"
+            "• `<name>`: The user's name for reference (e.g., `Jack`)\n\n"
+            "Example: `/addadmin 123456789 jack_bot Jack`"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error adding admin: {e}")
 
 
@@ -139,7 +176,12 @@ def remove_admin_cmd(message):
         remove_admin(chat_id)
         bot.reply_to(message, f"Admin `{chat_id}` removed.", parse_mode="Markdown")
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/removeadmin <chat_id>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/removeadmin <chat_id>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The Telegram Chat ID of the admin to remove"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error removing admin: {e}")
 
 
@@ -178,12 +220,16 @@ def add_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(
-            message,
-            f"❌ *Usage:* `/addaccount <label> <email> <app_password> <service>`\n\n"
-            f"Services: `{', '.join(SUPPORTED_SERVICES)}`",
-            parse_mode="Markdown"
+        msg_text = (
+            "❌ *Usage:* `/addaccount <label> <email> <app_password> <service>`\n\n"
+            "*Parameters:*\n"
+            "• `<label>`: A reference name for the account (e.g., `NF-Premium-1`)\n"
+            "• `<email>`: The email address used for the account\n"
+            "• `<app_password>`: The 16-character App Password (Gmail) for IMAP access\n"
+            "• `<service>`: One of the supported services (`netflix`, `disney`, `crunchyroll`, `primevideo`)\n\n"
+            "Example: `/addaccount NF1 test@gmail.com abcd efgh ijkl mnop netflix`"
         )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error adding account: {e}")
 
 
@@ -209,7 +255,12 @@ def delete_account_cmd(message):
         delete_account(account_id)
         bot.reply_to(message, f"Account `{account_id}` deleted.", parse_mode="Markdown")
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/deleteaccount <account_id>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/deleteaccount <account_id>`\n\n"
+            "*Parameters:*\n"
+            "• `<account_id>`: The unique ID of the account (find it via `/listaccounts`)"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error deleting account: {e}")
 
 
@@ -228,7 +279,14 @@ def add_user_cmd(message):
             f"User {name} registered.\nUse /assignaccount to give them service access."
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/adduser <chat_id> <username> <name>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/adduser <chat_id> <username> <name>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The Telegram Chat ID of the user (obtainable via `/start` by the user)\n"
+            "• `<username>`: The user's Telegram username without the @\n"
+            "• `<name>`: The user's display name"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error adding user: {e}")
 
 
@@ -248,7 +306,14 @@ def assign_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/assignaccount <chat_id> <account_id> <expiry YYYY-MM-DD>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/assignaccount <chat_id> <account_id> <expiry>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The user's Telegram Chat ID\n"
+            "• `<account_id>`: The unique ID of the account to assign\n"
+            "• `<expiry>`: The expiry date in `YYYY-MM-DD` format (e.g., `2026-12-31`)"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error assigning account: {e}")
 
 
@@ -267,7 +332,13 @@ def revoke_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/revokeaccount <chat_id> <account_id>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/revokeaccount <chat_id> <account_id>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The user's Telegram Chat ID\n"
+            "• `<account_id>`: The unique ID of the account to revoke access from"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error revoking account: {e}")
 
 
@@ -284,7 +355,12 @@ def remove_user_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/removeuser <chat_id>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/removeuser <chat_id>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The Telegram Chat ID of the user to remove from the system"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error removing user: {e}")
 
 
@@ -318,7 +394,14 @@ def switch_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "❌ *Usage:* `/switchaccount <chat_id> <old_account_id> <new_account_id>`", parse_mode="Markdown")
+        msg_text = (
+            "❌ *Usage:* `/switchaccount <chat_id> <old_account_id> <new_account_id>`\n\n"
+            "*Parameters:*\n"
+            "• `<chat_id>`: The user's Telegram Chat ID\n"
+            "• `<old_account_id>`: The ID of the current account assigned to the user\n"
+            "• `<new_account_id>`: The ID of the new account to assign as a replacement"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
         print(f"Error switching account: {e}")
 
 
@@ -343,10 +426,11 @@ def get_otp(message):
     if len(parts) >= 2:
         service = parts[1].lower()
         if service not in SUPPORTED_SERVICES:
-            return bot.reply_to(
-                message,
-                f"Unknown service. Supported: {', '.join(SUPPORTED_SERVICES)}"
+            msg_text = (
+                f"❌ *Unknown service:* `{service}`\n\n"
+                f"*Supported services:* `{', '.join(SUPPORTED_SERVICES)}`"
             )
+            return bot.reply_to(message, msg_text, parse_mode="Markdown")
         return handle_otp_fetch(message, chat_id, service)
 
     services = get_user_services(chat_id)
