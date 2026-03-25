@@ -13,11 +13,24 @@ from database import (
 from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 
+def get_super_admin_keyboard():
+    markup = ReplyKeyboardMarkup(resize_keyboard=True)
+    # Customer Section
+    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
+    # Admin Section
+    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'))
+    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/assignaccount'))
+    markup.row(KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'), KeyboardButton('/removeuser'))
+    # Super Admin Section
+    markup.row(KeyboardButton('👑 SUPER ADMIN:'), KeyboardButton('/addadmin'), KeyboardButton('/removeadmin'), KeyboardButton('/listadmins'))
+    return markup
+
 def get_admin_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
-    markup.row(KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
-    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/addadmin'))
+    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
+    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'))
+    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/assignaccount'))
+    markup.row(KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'), KeyboardButton('/removeuser'))
     return markup
 
 def get_user_keyboard():
@@ -79,7 +92,12 @@ def handle_otp_fetch(message, chat_id, service):
 @bot.message_handler(commands=['start'])
 def start(message):
     chat_id = message.chat.id
-    markup = get_admin_keyboard() if is_admin(chat_id) else get_user_keyboard()
+    if is_super_admin(chat_id):
+        markup = get_super_admin_keyboard()
+    elif is_admin(chat_id):
+        markup = get_admin_keyboard()
+    else:
+        markup = get_user_keyboard()
     
     bot.reply_to(
         message,
@@ -94,7 +112,12 @@ def start(message):
 @bot.message_handler(commands=['myid'])
 def my_id(message):
     chat_id = message.chat.id
-    markup = get_admin_keyboard() if is_admin(chat_id) else get_user_keyboard()
+    if is_super_admin(chat_id):
+        markup = get_super_admin_keyboard()
+    elif is_admin(chat_id):
+        markup = get_admin_keyboard()
+    else:
+        markup = get_user_keyboard()
     bot.reply_to(
         message, 
         f"Your Chat ID: `{chat_id}`", 
