@@ -293,11 +293,11 @@ def list_admins_cmd(message):
     admins = list_admins()
     
     # Header
-    text = f"*Admins:*\n\n"
+    text = get_text(chat_id, 'admins_title')
     
     # Only show Super Admin to the Super Admin themselves
     if is_super_admin(chat_id):
-        text += f"ID: `{ADMIN_CHAT_ID}` | Super Admin 👑\n"
+        text += f"ID: `{ADMIN_CHAT_ID}` | {get_text(chat_id, 'super_admin_label')}\n"
     
     # List secondary admins
     if not admins:
@@ -308,7 +308,7 @@ def list_admins_cmd(message):
              return bot.reply_to(message, get_text(chat_id, 'no_admins_found'))
     
     for a in admins:
-        text += f"ID: `{a[0]}` | @{clean_md(a[1])} | {clean_md(a[2])} | Added by: `{a[3]}` | On: {a[4]}\n"
+        text += f"ID: `{a[0]}` | @{clean_md(a[1])} | {clean_md(a[2])} | {get_text(chat_id, 'added_by_label')}: `{a[3]}` | {get_text(chat_id, 'on_label')}: {a[4]}\n"
     
     bot.reply_to(message, text, parse_mode="Markdown")
 

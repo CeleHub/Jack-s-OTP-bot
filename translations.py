@@ -58,6 +58,11 @@ STRINGS = {
         'user_removed': "User `{chat_id}` and all their access removed.",
         'account_switched': "User `{chat_id}` switched from account `{old_id}` to `{new_id}`.",
         'account_updated': "✅ Account `{id}` updated.\nLabel: {label} | Service: {service}",
+        'admins_title': "*Admins:*\n\n",
+        'super_admin_label': "Super Admin 👑",
+        'added_by_label': "Added by",
+        'on_label': "On",
+        'no_admins_found': "No admins found.",
         
         'usage_addadmin': "❌ *Usage:* `/addadmin <chat_id> <username> <name>`\n\n*Parameters:*\n• `<chat_id>`: The Telegram Chat ID\n• `<username>`: Username without @\n• `<name>`: Display name\n\nExample: `/addadmin 123456789 jack_bot Jack`",
         'usage_removeadmin': "❌ *Usage:* `/removeadmin <chat_id>`",
@@ -152,6 +157,11 @@ STRINGS = {
         'user_removed': "Usuario `{chat_id}` y todo su acceso han sido eliminados.",
         'account_switched': "Usuario `{chat_id}` cambió de la cuenta `{old_id}` a la `{new_id}`.",
         'account_updated': "✅ Cuenta `{id}` actualizada.\nEtiqueta: {label} | Servicio: {service}",
+        'admins_title': "*Administradores:*\n\n",
+        'super_admin_label': "Super Administrador 👑",
+        'added_by_label': "Añadido por",
+        'on_label': "El",
+        'no_admins_found': "No se encontraron administradores.",
         
         'usage_addadmin': "❌ *Uso:* `/addadmin <chat_id> <usuario> <nombre>`\n\n*Parámetros:*\n• `<chat_id>`: ID de chat de Telegram\n• `<usuario>`: Usuario sin @\n• `<nombre>`: Nombre a mostrar\n\nEjemplo: `/addadmin 123456789 jack_bot Jack`",
         'usage_removeadmin': "❌ *Uso:* `/removeadmin <chat_id>`",
