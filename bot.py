@@ -150,6 +150,7 @@ def help_cmd(message):
         text += "• `/removeuser <chat_id>` - Completely remove a user from the system\n"
         text += "• `/addaccount <label> <email> <app_pass> <service>` - Add a master account\n"
         text += "• `/editaccount <acc_id> <label> <email> <app_pass> <service>` - Update an account\n"
+        text += "• `/deleteaccount <account_id>` - Permanently delete an account from database\n"
         text += "• `/assignaccount <chat_id> <account_id> <expiry>` - Grant access to a user\n"
         text += "• `/revokeaccount <chat_id> <account_id>` - Remove a specific service from a user\n"
         text += "• `/switchaccount <chat_id> <old_id> <new_id>` - Change a user's account for a service\n"
