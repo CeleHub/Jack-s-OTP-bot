@@ -1,6 +1,6 @@
 import time
 import telebot
-from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID
+from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
 from database import (
     init_db,
     add_account, list_accounts, delete_account,
@@ -14,6 +14,10 @@ from database import (
 from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 from translations import STRINGS
+from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
+from flask import Flask, request
+
+app = Flask(__name__)
 
 def get_text(user_id, key, **kwargs):
     lang = get_user_language(user_id)
@@ -614,6 +618,30 @@ def callback_command_router(call):
     bot.answer_callback_query(call.id)
 
 
+# Empty route for health check
+@app.route('/', methods=['GET'])
+def index():
+    return "Bot is running...", 200
+
+# Webhook route
+@app.route('/' + TELEGRAM_TOKEN, methods=['POST'])
+def get_message():
+    if request.headers.get('content-type') == 'application/json':
+        json_string = request.get_data().decode('utf-8')
+        update = telebot.types.Update.de_json(json_string)
+        bot.process_new_updates([update])
+        return '!', 200
+    else:
+        return 'Forbidden', 403
+
+
 if __name__ == "__main__":
-    print("Bot is running...")
-    bot.infinity_polling()
+    print(f"Starting bot on port {PORT} with webhook...")
+    
+    # Remove old webhook and set new one
+    bot.remove_webhook()
+    if WEBHOOK_URL:
+        bot.set_webhook(url=WEBHOOK_URL + TELEGRAM_TOKEN)
+    
+    # Start Flask server
+    app.run(host="0.0.0.0", port=PORT)
