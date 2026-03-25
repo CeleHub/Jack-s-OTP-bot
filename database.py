@@ -1,48 +1,44 @@
 import psycopg2
-from psycopg2 import pool
 import dj_database_url
 from config import DATABASE_URL
 import time
 
-# Lazy initialization of the connection pool
-_connection_pool = None
-
-def get_connection_pool():
-    global _connection_pool
-    if _connection_pool is None:
-        try:
-            # Parse connection string with dj_database_url for robustness
-            db_config = dj_database_url.config(default=DATABASE_URL, conn_max_age=600)
-            _connection_pool = psycopg2.pool.SimpleConnectionPool(1, 10, **db_config)
-            print("Database connection pool initialized.")
-        except Exception as e:
-            print(f"Error creating connection pool: {e}")
-            # We don't raise here; let it fail inside get_connection if needed
-    return _connection_pool
-
 def get_connection():
-    """Helper to get a connection with retry logic."""
+    """Helper to get a connection from the DATABASE_URL with retry logic."""
     retries = 5
     while retries > 0:
         try:
-            pool = get_connection_pool()
-            if pool:
-                return pool.getconn()
-            else:
-                # If pool failed, try direct connection as fallback
-                db_config = dj_database_url.config(default=DATABASE_URL)
-                return psycopg2.connect(**db_config)
+            # Ensure the scheme is 'postgres://' for psycopg2 if it starts with 'postgresql://'
+            clean_url = DATABASE_URL
+            if clean_url.startswith("postgresql://"):
+                clean_url = clean_url.replace("postgresql://", "postgres://", 1)
+            
+            # Using connect(url) is the most standard way for psycopg2
+            return psycopg2.connect(clean_url)
         except Exception as e:
+            # Fallback to dj_database_url if the direct string fails
+            try:
+                config = dj_database_url.config(default=DATABASE_URL)
+                params = {
+                    'dbname': config.get('NAME'),
+                    'user': config.get('USER'),
+                    'password': config.get('PASSWORD'),
+                    'host': config.get('HOST'),
+                    'port': config.get('PORT'),
+                }
+                params = {k: v for k, v in params.items() if v is not None}
+                if params:
+                    return psycopg2.connect(**params)
+            except:
+                pass
+                
             print(f"Database connection error: {e}. Retrying... ({6-retries}/5)")
-            time.sleep(3) # Wait a bit longer for Neon to wake up
+            time.sleep(3)
             retries -= 1
-    raise Exception("Could not connect to the database after multiple retries. Please check if your DATABASE_URL is correct.")
+    raise Exception("Could not connect to the database. Please check if your DATABASE_URL is correct.")
 
 def release_connection(conn):
-    pool = get_connection_pool()
-    if pool and conn:
-        pool.putconn(conn)
-    elif conn:
+    if conn:
         conn.close()
 
 def init_db():
