@@ -203,6 +203,20 @@ def list_admins():
     return rows
 
 
+def get_user_subscription_details(chat_id):
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute('''
+        SELECT a.service, a.label, ua.expiry_date
+        FROM user_accounts ua
+        JOIN accounts a ON ua.account_id = a.id
+        WHERE ua.chat_id = ? AND ua.expiry_date >= DATE('now')
+    ''', (chat_id,))
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+
 def is_admin_in_db(chat_id):
     conn = sqlite3.connect(DB)
     c = conn.cursor()

@@ -7,9 +7,11 @@ from database import (
     add_user, assign_account, revoke_account, remove_user,
     get_user_services, get_user_account_by_service,
     list_users, switch_user_account,
-    add_admin, remove_admin, list_admins, is_admin_in_db
+    add_admin, remove_admin, list_admins, is_admin_in_db,
+    get_user_subscription_details
 )
 from email_reader import fetch_otp
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
 init_db()
@@ -96,8 +98,9 @@ def add_admin_cmd(message):
             f"Admin added.\nName: {name}\nChat ID: `{chat_id}`",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /addadmin <chat_id> <username> <name>")
+        print(f"Error adding admin: {e}")
 
 
 @bot.message_handler(commands=['removeadmin'])
@@ -112,8 +115,9 @@ def remove_admin_cmd(message):
 
         remove_admin(chat_id)
         bot.reply_to(message, f"Admin `{chat_id}` removed.", parse_mode="Markdown")
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /removeadmin <chat_id>")
+        print(f"Error removing admin: {e}")
 
 
 @bot.message_handler(commands=['listadmins'])
@@ -150,12 +154,13 @@ def add_account_cmd(message):
             f"Account added.\nID: `{acc_id}` | Label: {label} | Service: {service}",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(
             message,
             f"Usage: /addaccount <label> <email> <app_password> <service>\n"
             f"Services: {', '.join(SUPPORTED_SERVICES)}"
         )
+        print(f"Error adding account: {e}")
 
 
 @bot.message_handler(commands=['listaccounts'])
@@ -179,8 +184,9 @@ def delete_account_cmd(message):
         account_id = int(message.text.split()[1])
         delete_account(account_id)
         bot.reply_to(message, f"Account `{account_id}` deleted.", parse_mode="Markdown")
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /deleteaccount <account_id>")
+        print(f"Error deleting account: {e}")
 
 
 @bot.message_handler(commands=['adduser'])
@@ -197,8 +203,9 @@ def add_user_cmd(message):
             message,
             f"User {name} registered.\nUse /assignaccount to give them service access."
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /adduser <chat_id> <username> <name>")
+        print(f"Error adding user: {e}")
 
 
 @bot.message_handler(commands=['assignaccount'])
@@ -216,8 +223,9 @@ def assign_account_cmd(message):
             f"Account ID `{account_id}` assigned to user `{chat_id}`.\nExpires: {expiry}",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /assignaccount <chat_id> <account_id> <expiry YYYY-MM-DD>")
+        print(f"Error assigning account: {e}")
 
 
 @bot.message_handler(commands=['revokeaccount'])
@@ -234,8 +242,9 @@ def revoke_account_cmd(message):
             f"Account `{account_id}` revoked from user `{chat_id}`.",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /revokeaccount <chat_id> <account_id>")
+        print(f"Error revoking account: {e}")
 
 
 @bot.message_handler(commands=['removeuser'])
@@ -250,8 +259,9 @@ def remove_user_cmd(message):
             f"User `{chat_id}` and all their access removed.",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /removeuser <chat_id>")
+        print(f"Error removing user: {e}")
 
 
 @bot.message_handler(commands=['listusers'])
@@ -263,7 +273,8 @@ def list_users_cmd(message):
         return bot.reply_to(message, "No users found.")
     text = "*Authorized Users:*\n\n"
     for u in users:
-        text += f"ID: `{u[0]}` | @{u[1]} | {u[2]} | Expires: {u[3]} | Plan: {u[4]} | Service: {u[5]}\n"
+        text += f"👤 `{u[2]}` (@{u[1]}) | ID: `{u[0]}`\n"
+        text += f"└ 🎫 `{u[5].upper()}` ({u[4]}) | ⌛ `{u[3]}`\n\n"
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
@@ -282,8 +293,22 @@ def switch_account_cmd(message):
             f"User `{chat_id}` switched from account `{old_account_id}` to `{new_account_id}`.",
             parse_mode="Markdown"
         )
-    except:
+    except Exception as e:
         bot.reply_to(message, "Usage: /switchaccount <chat_id> <old_account_id> <new_account_id>")
+        print(f"Error switching account: {e}")
+
+
+@bot.message_handler(commands=['mysub'])
+def my_sub(message):
+    chat_id = message.chat.id
+    subs = get_user_subscription_details(chat_id)
+    if not subs:
+        return bot.reply_to(message, "You have no active subscriptions.")
+
+    text = "*Your Active Subscriptions:*\n\n"
+    for s_name, label, expiry in subs:
+        text += f"✅ *{s_name.upper()}*\n└ Label: `{label}` | Expires: `{expiry}`\n\n"
+    bot.reply_to(message, text, parse_mode="Markdown")
 
 
 @bot.message_handler(commands=['getotp'])
@@ -311,12 +336,25 @@ def get_otp(message):
     if len(services) == 1:
         return handle_otp_fetch(message, chat_id, services[0][1])
 
-    service_lines = "\n".join([f"  /getotp {s[1]}" for s in services])
+    markup = InlineKeyboardMarkup()
+    for s in services:
+        # s = (acc_id, service_name, label)
+        btn_text = f"{s[1].title()} ({s[2]})"
+        callback_data = f"otp_{s[1]}"
+        markup.add(InlineKeyboardButton(text=btn_text, callback_data=callback_data))
+
     bot.reply_to(
         message,
-        f"You have access to multiple services. Specify one:\n\n{service_lines}",
-        parse_mode="Markdown"
+        "Select the service you want to get an OTP for:",
+        reply_markup=markup
     )
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('otp_'))
+def callback_otp(call):
+    service = call.data.split('_')[1]
+    bot.answer_callback_query(call.id, f"Fetching {service.title()} OTP...")
+    handle_otp_fetch(call.message, call.message.chat.id, service)
 
 
 if __name__ == "__main__":
