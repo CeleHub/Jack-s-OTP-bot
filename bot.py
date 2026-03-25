@@ -15,8 +15,8 @@ from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 from translations import STRINGS
 
-def get_text(chat_id, key, **kwargs):
-    lang = get_user_language(chat_id)
+def get_text(user_id, key, **kwargs):
+    lang = get_user_language(user_id)
     res = STRINGS.get(lang, STRINGS['en']).get(key, STRINGS['en'][key])
     if kwargs:
         return res.format(**kwargs)
@@ -25,37 +25,71 @@ def get_text(chat_id, key, **kwargs):
 def get_super_admin_keyboard(chat_id):
     lang = get_user_language(chat_id)
     s = STRINGS[lang]
-    markup = ReplyKeyboardMarkup(resize_keyboard=True)
+    markup = InlineKeyboardMarkup()
     # Customer Section
-    markup.row(KeyboardButton(s['btn_customer']), KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
-    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
+    markup.add(InlineKeyboardButton(s['btn_start'], callback_data="/start"), 
+               InlineKeyboardButton(s['btn_getotp'], callback_data="/getotp"), 
+               InlineKeyboardButton(s['btn_mysub'], callback_data="/mysub"))
+    markup.add(InlineKeyboardButton(s['btn_myid'], callback_data="/myid"), 
+               InlineKeyboardButton(s['btn_help'], callback_data="/help"), 
+               InlineKeyboardButton(s['btn_language'], callback_data="/language"))
     # Admin Section
-    markup.row(KeyboardButton(s['btn_admin']), KeyboardButton(s['btn_listusers']), KeyboardButton(s['btn_listaccounts']), KeyboardButton(s['btn_listadmins']))
-    markup.row(KeyboardButton(s['btn_adduser']), KeyboardButton(s['btn_addaccount']), KeyboardButton(s['btn_editaccount']))
-    markup.row(KeyboardButton(s['btn_assignaccount']), KeyboardButton(s['btn_revokeaccount']), KeyboardButton(s['btn_switchaccount']))
-    markup.row(KeyboardButton(s['btn_deleteaccount']), KeyboardButton(s['btn_removeuser']))
+    markup.add(InlineKeyboardButton(s['btn_listusers'], callback_data="/listusers"), 
+               InlineKeyboardButton(s['btn_listaccounts'], callback_data="/listaccounts"), 
+               InlineKeyboardButton(s['btn_listadmins'], callback_data="/listadmins"))
+    markup.add(InlineKeyboardButton(s['btn_adduser'], callback_data="/adduser"), 
+               InlineKeyboardButton(s['btn_addaccount'], callback_data="/addaccount"), 
+               InlineKeyboardButton(s['btn_editaccount'], callback_data="/editaccount"))
+    markup.add(InlineKeyboardButton(s['btn_assignaccount'], callback_data="/assignaccount"), 
+               InlineKeyboardButton(s['btn_revokeaccount'], callback_data="/revokeaccount"), 
+               InlineKeyboardButton(s['btn_switchaccount'], callback_data="/switchaccount"))
+    markup.add(InlineKeyboardButton(s['btn_deleteaccount'], callback_data="/deleteaccount"), 
+               InlineKeyboardButton(s['btn_removeuser'], callback_data="/removeuser"))
     # Super Admin Section
-    markup.row(KeyboardButton(s['btn_super_admin']), KeyboardButton(s['btn_addadmin']), KeyboardButton(s['btn_removeadmin']))
+    markup.add(InlineKeyboardButton(s['btn_addadmin'], callback_data="/addadmin"), 
+               InlineKeyboardButton(s['btn_removeadmin'], callback_data="/removeadmin"))
     return markup
 
 def get_admin_keyboard(chat_id):
     lang = get_user_language(chat_id)
     s = STRINGS[lang]
-    markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton(s['btn_customer']), KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
-    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
-    markup.row(KeyboardButton(s['btn_admin']), KeyboardButton(s['btn_listusers']), KeyboardButton(s['btn_listaccounts']), KeyboardButton(s['btn_listadmins']))
-    markup.row(KeyboardButton(s['btn_adduser']), KeyboardButton(s['btn_addaccount']), KeyboardButton(s['btn_editaccount']))
-    markup.row(KeyboardButton(s['btn_assignaccount']), KeyboardButton(s['btn_revokeaccount']), KeyboardButton(s['btn_switchaccount']))
-    markup.row(KeyboardButton(s['btn_deleteaccount']), KeyboardButton(s['btn_removeuser']))
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(s['btn_start'], callback_data="/start"), 
+               InlineKeyboardButton(s['btn_getotp'], callback_data="/getotp"), 
+               InlineKeyboardButton(s['btn_mysub'], callback_data="/mysub"))
+    markup.add(InlineKeyboardButton(s['btn_myid'], callback_data="/myid"), 
+               InlineKeyboardButton(s['btn_help'], callback_data="/help"), 
+               InlineKeyboardButton(s['btn_language'], callback_data="/language"))
+    markup.add(InlineKeyboardButton(s['btn_listusers'], callback_data="/listusers"), 
+               InlineKeyboardButton(s['btn_listaccounts'], callback_data="/listaccounts"), 
+               InlineKeyboardButton(s['btn_listadmins'], callback_data="/listadmins"))
+    markup.add(InlineKeyboardButton(s['btn_adduser'], callback_data="/adduser"), 
+               InlineKeyboardButton(s['btn_addaccount'], callback_data="/addaccount"), 
+               InlineKeyboardButton(s['btn_editaccount'], callback_data="/editaccount"))
+    markup.add(InlineKeyboardButton(s['btn_assignaccount'], callback_data="/assignaccount"), 
+               InlineKeyboardButton(s['btn_revokeaccount'], callback_data="/revokeaccount"), 
+               InlineKeyboardButton(s['btn_switchaccount'], callback_data="/switchaccount"))
+    markup.add(InlineKeyboardButton(s['btn_deleteaccount'], callback_data="/deleteaccount"), 
+               InlineKeyboardButton(s['btn_removeuser'], callback_data="/removeuser"))
     return markup
 
 def get_user_keyboard(chat_id):
     lang = get_user_language(chat_id)
     s = STRINGS[lang]
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(s['btn_start'], callback_data="/start"), 
+               InlineKeyboardButton(s['btn_getotp'], callback_data="/getotp"), 
+               InlineKeyboardButton(s['btn_mysub'], callback_data="/mysub"))
+    markup.add(InlineKeyboardButton(s['btn_myid'], callback_data="/myid"), 
+               InlineKeyboardButton(s['btn_help'], callback_data="/help"), 
+               InlineKeyboardButton(s['btn_language'], callback_data="/language"))
+    return markup
+
+def get_permanent_keyboard(chat_id):
+    lang = get_user_language(chat_id)
+    s = STRINGS[lang]
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton(s['btn_start']), KeyboardButton(s['btn_getotp']), KeyboardButton(s['btn_mysub']))
-    markup.row(KeyboardButton(s['btn_myid']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
+    markup.row(KeyboardButton(s['btn_start']), KeyboardButton(s['btn_help']), KeyboardButton(s['btn_language']))
     return markup
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
@@ -126,12 +160,16 @@ def show_main_menu(message):
     else:
         markup = get_user_keyboard(chat_id)
     
+    # We also provide a simplified permanent keyboard
+    perm_markup = get_permanent_keyboard(chat_id)
+    
     bot.reply_to(
         message,
         get_text(chat_id, 'welcome', chat_id=chat_id),
         parse_mode="Markdown",
         reply_markup=markup
     )
+    bot.send_message(chat_id, "---", reply_markup=perm_markup)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('setlang_'))
 def set_language_callback(call):
@@ -542,6 +580,38 @@ def handle_text_buttons(message):
             }
             if text in cmd_map:
                 return cmd_map[text](message)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('/'))
+def callback_command_router(call):
+    cmd = call.data
+    chat_id = call.message.chat.id
+    
+    # Simulate a message with the command text
+    msg = call.message
+    msg.text = cmd
+    
+    # Simple logic mapping
+    if cmd == '/start' or cmd == '/language': return start(msg)
+    elif cmd == '/getotp': return get_otp(msg)
+    elif cmd == '/mysub': return my_sub(msg)
+    elif cmd == '/myid': return my_id(msg)
+    elif cmd == '/help': return help_cmd(msg)
+    elif cmd == '/listusers': return list_users_cmd(msg)
+    elif cmd == '/listaccounts': return list_accounts_cmd(msg)
+    elif cmd == '/listadmins': return list_admins_cmd(msg)
+    elif cmd == '/adduser': return add_user_cmd(msg)
+    elif cmd == '/addaccount': return add_account_cmd(msg)
+    elif cmd == '/editaccount': return edit_account_cmd(msg)
+    elif cmd == '/assignaccount': return assign_account_cmd(msg)
+    elif cmd == '/revokeaccount': return revoke_account_cmd(msg)
+    elif cmd == '/switchaccount': return switch_account_cmd(msg)
+    elif cmd == '/deleteaccount': return delete_account_cmd(msg)
+    elif cmd == '/removeuser': return remove_user_cmd(msg)
+    elif cmd == '/addadmin': return add_admin_cmd(msg)
+    elif cmd == '/removeadmin': return remove_admin_cmd(msg)
+    
+    bot.answer_callback_query(call.id)
 
 
 if __name__ == "__main__":
