@@ -2,6 +2,9 @@ import psycopg2
 import dj_database_url
 from config import DATABASE_URL
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 def get_connection():
     """Helper to get a connection from the DATABASE_URL with retry logic."""
@@ -32,7 +35,7 @@ def get_connection():
             except:
                 pass
                 
-            print(f"Database connection error: {e}. Retrying... ({6-retries}/5)")
+            logger.error(f"Database connection error: {e}. Retrying... ({6-retries}/5)")
             time.sleep(3)
             retries -= 1
     raise Exception("Could not connect to the database. Please check if your DATABASE_URL is correct.")

@@ -1,5 +1,6 @@
-import time
 import telebot
+import logging
+import sys
 from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
 from database import (
     init_db,
@@ -16,6 +17,16 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 from translations import STRINGS
 from config import TELEGRAM_TOKEN, ADMIN_CHAT_ID, WEBHOOK_URL, PORT
 from flask import Flask, request
+
+# Configure Logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
@@ -629,19 +640,31 @@ def get_message():
     if request.headers.get('content-type') == 'application/json':
         json_string = request.get_data().decode('utf-8')
         update = telebot.types.Update.de_json(json_string)
+        logger.info(f"Received update: {update.update_id}")
         bot.process_new_updates([update])
         return '!', 200
     else:
+        logger.warning(f"Unauthorized access attempt to webhook from {request.remote_addr}")
         return 'Forbidden', 403
 
 
 if __name__ == "__main__":
-    print(f"Starting bot on port {PORT} with webhook...")
+    logger.info(f"Starting bot on port {PORT}...")
     
     # Remove old webhook and set new one
     bot.remove_webhook()
+    
     if WEBHOOK_URL:
-        bot.set_webhook(url=WEBHOOK_URL + TELEGRAM_TOKEN)
+        # Ensure URL ends with a slash before appending token
+        base_url = WEBHOOK_URL.rstrip('/')
+        full_webhook_url = f"{base_url}/{TELEGRAM_TOKEN}"
+        
+        logger.info(f"Setting webhook to: {base_url}/<TOKEN>")
+        try:
+            bot.set_webhook(url=full_webhook_url)
+            logger.info("Webhook set successfully.")
+        except Exception as e:
+            logger.error(f"Failed to set webhook: {e}")
     
     # Start Flask server
     app.run(host="0.0.0.0", port=PORT)
