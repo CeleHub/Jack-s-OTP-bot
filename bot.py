@@ -632,6 +632,7 @@ def callback_command_router(call):
 # Empty route for health check
 @app.route('/', methods=['GET'])
 def index():
+    logger.info("Health check ping received.")
     return "Bot is running...", 200
 
 # Webhook route
@@ -640,7 +641,7 @@ def get_message():
     if request.headers.get('content-type') == 'application/json':
         json_string = request.get_data().decode('utf-8')
         update = telebot.types.Update.de_json(json_string)
-        logger.info(f"Received update: {update.update_id}")
+        logger.info(f"Received update: {update.update_id} from {update.message.from_user.username if update.message else 'unknown'}")
         bot.process_new_updates([update])
         return '!', 200
     else:
@@ -662,9 +663,16 @@ if __name__ == "__main__":
         logger.info(f"Setting webhook to: {base_url}/<TOKEN>")
         try:
             bot.set_webhook(url=full_webhook_url)
-            logger.info("Webhook set successfully.")
+            webhook_info = bot.get_webhook_info()
+            logger.info(f"Webhook set! Telegram is using: {webhook_info.url}")
+            if webhook_info.has_custom_certificate:
+                 logger.info("Using custom certificate.")
+            if webhook_info.pending_update_count > 0:
+                 logger.info(f"Pending updates: {webhook_info.pending_update_count}")
         except Exception as e:
             logger.error(f"Failed to set webhook: {e}")
+    else:
+        logger.warning("WEBHOOK_URL not set. Running without webhook.")
     
     # Start Flask server
     app.run(host="0.0.0.0", port=PORT)
