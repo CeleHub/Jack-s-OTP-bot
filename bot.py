@@ -213,6 +213,7 @@ def help_cmd(message):
     is_adm = is_admin(chat_id)
     
     text = get_text(chat_id, 'help_title')
+    text += get_text(chat_id, 'help_subtitle')
     text += get_text(chat_id, 'user_cmds')
     text += get_text(chat_id, 'cmd_start')
     text += get_text(chat_id, 'cmd_getotp')
