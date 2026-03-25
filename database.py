@@ -1,33 +1,47 @@
 import psycopg2
 from psycopg2 import pool
+import dj_database_url
 from config import DATABASE_URL
 import time
 
-# Connection pool to manage connections efficiently
-try:
-    connection_pool = psycopg2.pool.SimpleConnectionPool(1, 10, DATABASE_URL)
-except Exception as e:
-    print(f"Error creating connection pool: {e}")
-    connection_pool = None
+# Lazy initialization of the connection pool
+_connection_pool = None
+
+def get_connection_pool():
+    global _connection_pool
+    if _connection_pool is None:
+        try:
+            # Parse connection string with dj_database_url for robustness
+            db_config = dj_database_url.config(default=DATABASE_URL, conn_max_age=600)
+            _connection_pool = psycopg2.pool.SimpleConnectionPool(1, 10, **db_config)
+            print("Database connection pool initialized.")
+        except Exception as e:
+            print(f"Error creating connection pool: {e}")
+            # We don't raise here; let it fail inside get_connection if needed
+    return _connection_pool
 
 def get_connection():
-    """Helper to get a connection from the pool with retry logic."""
+    """Helper to get a connection with retry logic."""
     retries = 5
     while retries > 0:
         try:
-            if connection_pool:
-                return connection_pool.getconn()
+            pool = get_connection_pool()
+            if pool:
+                return pool.getconn()
             else:
-                return psycopg2.connect(DATABASE_URL)
+                # If pool failed, try direct connection as fallback
+                db_config = dj_database_url.config(default=DATABASE_URL)
+                return psycopg2.connect(**db_config)
         except Exception as e:
-            print(f"Database connection error: {e}. Retrying...")
-            time.sleep(2)
+            print(f"Database connection error: {e}. Retrying... ({6-retries}/5)")
+            time.sleep(3) # Wait a bit longer for Neon to wake up
             retries -= 1
-    raise Exception("Could not connect to the database after multiple retries.")
+    raise Exception("Could not connect to the database after multiple retries. Please check if your DATABASE_URL is correct.")
 
 def release_connection(conn):
-    if connection_pool and conn:
-        connection_pool.putconn(conn)
+    pool = get_connection_pool()
+    if pool and conn:
+        pool.putconn(conn)
     elif conn:
         conn.close()
 
