@@ -122,7 +122,7 @@ def add_admin_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /addadmin <chat_id> <username> <name>")
+        bot.reply_to(message, "❌ *Usage:* `/addadmin <chat_id> <username> <name>`\n\nExample: `/addadmin 123456789 jack Jack`", parse_mode="Markdown")
         print(f"Error adding admin: {e}")
 
 
@@ -139,7 +139,7 @@ def remove_admin_cmd(message):
         remove_admin(chat_id)
         bot.reply_to(message, f"Admin `{chat_id}` removed.", parse_mode="Markdown")
     except Exception as e:
-        bot.reply_to(message, "Usage: /removeadmin <chat_id>")
+        bot.reply_to(message, "❌ *Usage:* `/removeadmin <chat_id>`", parse_mode="Markdown")
         print(f"Error removing admin: {e}")
 
 
@@ -180,8 +180,9 @@ def add_account_cmd(message):
     except Exception as e:
         bot.reply_to(
             message,
-            f"Usage: /addaccount <label> <email> <app_password> <service>\n"
-            f"Services: {', '.join(SUPPORTED_SERVICES)}"
+            f"❌ *Usage:* `/addaccount <label> <email> <app_password> <service>`\n\n"
+            f"Services: `{', '.join(SUPPORTED_SERVICES)}`",
+            parse_mode="Markdown"
         )
         print(f"Error adding account: {e}")
 
@@ -208,7 +209,7 @@ def delete_account_cmd(message):
         delete_account(account_id)
         bot.reply_to(message, f"Account `{account_id}` deleted.", parse_mode="Markdown")
     except Exception as e:
-        bot.reply_to(message, "Usage: /deleteaccount <account_id>")
+        bot.reply_to(message, "❌ *Usage:* `/deleteaccount <account_id>`", parse_mode="Markdown")
         print(f"Error deleting account: {e}")
 
 
@@ -227,7 +228,7 @@ def add_user_cmd(message):
             f"User {name} registered.\nUse /assignaccount to give them service access."
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /adduser <chat_id> <username> <name>")
+        bot.reply_to(message, "❌ *Usage:* `/adduser <chat_id> <username> <name>`", parse_mode="Markdown")
         print(f"Error adding user: {e}")
 
 
@@ -247,7 +248,7 @@ def assign_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /assignaccount <chat_id> <account_id> <expiry YYYY-MM-DD>")
+        bot.reply_to(message, "❌ *Usage:* `/assignaccount <chat_id> <account_id> <expiry YYYY-MM-DD>`", parse_mode="Markdown")
         print(f"Error assigning account: {e}")
 
 
@@ -266,7 +267,7 @@ def revoke_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /revokeaccount <chat_id> <account_id>")
+        bot.reply_to(message, "❌ *Usage:* `/revokeaccount <chat_id> <account_id>`", parse_mode="Markdown")
         print(f"Error revoking account: {e}")
 
 
@@ -283,7 +284,7 @@ def remove_user_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /removeuser <chat_id>")
+        bot.reply_to(message, "❌ *Usage:* `/removeuser <chat_id>`", parse_mode="Markdown")
         print(f"Error removing user: {e}")
 
 
@@ -317,7 +318,7 @@ def switch_account_cmd(message):
             parse_mode="Markdown"
         )
     except Exception as e:
-        bot.reply_to(message, "Usage: /switchaccount <chat_id> <old_account_id> <new_account_id>")
+        bot.reply_to(message, "❌ *Usage:* `/switchaccount <chat_id> <old_account_id> <new_account_id>`", parse_mode="Markdown")
         print(f"Error switching account: {e}")
 
 
