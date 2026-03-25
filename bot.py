@@ -285,12 +285,30 @@ def remove_admin_cmd(message):
 
 @bot.message_handler(commands=['listadmins'])
 def list_admins_cmd(message):
-    if not is_admin(message.chat.id):
-        return bot.reply_to(message, get_text(message.chat.id, 'not_authorized'))
+    chat_id = message.chat.id
+    if not is_admin(chat_id):
+        return bot.reply_to(message, get_text(chat_id, 'not_authorized'))
+    
     admins = list_admins()
-    text = f"*Admins:*\n\nID: `{ADMIN_CHAT_ID}` | Super Admin\n"
+    
+    # Header
+    text = f"*Admins:*\n\n"
+    
+    # Only show Super Admin to the Super Admin themselves
+    if is_super_admin(chat_id):
+        text += f"ID: `{ADMIN_CHAT_ID}` | Super Admin 👑\n"
+    
+    # List secondary admins
+    if not admins:
+        if is_super_admin(chat_id):
+             # Don't say "no admins found" if the super admin's already been shown
+             pass
+        else:
+             return bot.reply_to(message, get_text(chat_id, 'no_admins_found'))
+    
     for a in admins:
         text += f"ID: `{a[0]}` | @{clean_md(a[1])} | {clean_md(a[2])} | Added by: `{a[3]}` | On: {a[4]}\n"
+    
     bot.reply_to(message, text, parse_mode="Markdown")
 
 
