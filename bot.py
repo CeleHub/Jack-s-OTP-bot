@@ -8,7 +8,7 @@ from database import (
     get_user_services, get_user_account_by_service,
     list_users, switch_user_account,
     add_admin, remove_admin, list_admins, is_admin_in_db,
-    get_user_subscription_details
+    get_user_subscription_details, update_account
 )
 from email_reader import fetch_otp
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
@@ -16,27 +16,31 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 def get_super_admin_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
     # Customer Section
-    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
+    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
     # Admin Section
-    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'))
-    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/assignaccount'))
-    markup.row(KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'), KeyboardButton('/removeuser'))
+    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
+    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/editaccount'))
+    markup.row(KeyboardButton('/assignaccount'), KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'))
+    markup.row(KeyboardButton('/deleteaccount'), KeyboardButton('/removeuser'))
     # Super Admin Section
-    markup.row(KeyboardButton('👑 SUPER ADMIN:'), KeyboardButton('/addadmin'), KeyboardButton('/removeadmin'), KeyboardButton('/listadmins'))
+    markup.row(KeyboardButton('👑 SUPER ADMIN:'), KeyboardButton('/addadmin'), KeyboardButton('/removeadmin'))
     return markup
 
 def get_admin_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/getotp'), KeyboardButton('/mysub'), KeyboardButton('/help'))
-    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'))
-    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/assignaccount'))
-    markup.row(KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'), KeyboardButton('/removeuser'))
+    markup.row(KeyboardButton('👤 CUSTOMER:'), KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
+    markup.row(KeyboardButton('🛠 ADMIN:'), KeyboardButton('/listusers'), KeyboardButton('/listaccounts'), KeyboardButton('/listadmins'))
+    markup.row(KeyboardButton('/adduser'), KeyboardButton('/addaccount'), KeyboardButton('/editaccount'))
+    markup.row(KeyboardButton('/assignaccount'), KeyboardButton('/revokeaccount'), KeyboardButton('/switchaccount'))
+    markup.row(KeyboardButton('/deleteaccount'), KeyboardButton('/removeuser'))
     return markup
 
 def get_user_keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(KeyboardButton('/getotp'), KeyboardButton('/mysub'))
-    markup.row(KeyboardButton('/help'), KeyboardButton('/myid'))
+    markup.row(KeyboardButton('/start'), KeyboardButton('/getotp'), KeyboardButton('/mysub'))
+    markup.row(KeyboardButton('/myid'), KeyboardButton('/help'))
     return markup
 
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
@@ -131,6 +135,7 @@ def help_cmd(message):
     
     text = "*Available Commands:*\n\n"
     text += "👤 *User Commands:*\n"
+    text += "• `/start` - Restart the bot and show the main menu\n"
     text += "• `/getotp` - Request an OTP for a service\n"
     text += "• `/mysub` - View your active subscriptions and expiry dates\n"
     text += "• `/myid` - Display your unique Telegram Chat ID\n"
@@ -144,8 +149,10 @@ def help_cmd(message):
         text += "• `/adduser <chat_id> <username> <name>` - Register a new user\n"
         text += "• `/removeuser <chat_id>` - Completely remove a user from the system\n"
         text += "• `/addaccount <label> <email> <app_pass> <service>` - Add a master account\n"
+        text += "• `/editaccount <acc_id> <label> <email> <app_pass> <service>` - Update an account\n"
         text += "• `/assignaccount <chat_id> <account_id> <expiry>` - Grant access to a user\n"
         text += "• `/revokeaccount <chat_id> <account_id>` - Remove a specific service from a user\n"
+        text += "• `/switchaccount <chat_id> <old_id> <new_id>` - Change a user's account for a service\n"
         
         if is_super_admin(chat_id):
             text += "\n👑 *Super Admin Commands:*\n"
@@ -210,7 +217,7 @@ def remove_admin_cmd(message):
 
 @bot.message_handler(commands=['listadmins'])
 def list_admins_cmd(message):
-    if not is_super_admin(message.chat.id):
+    if not is_admin(message.chat.id):
         return bot.reply_to(message, "Not authorized.")
     admins = list_admins()
     text = f"*Admins:*\n\nID: `{ADMIN_CHAT_ID}` | Super Admin\n"
@@ -256,6 +263,45 @@ def add_account_cmd(message):
         print(f"Error adding account: {e}")
 
 
+@bot.message_handler(commands=['editaccount'])
+def edit_account_cmd(message):
+    if not is_admin(message.chat.id):
+        return bot.reply_to(message, "Not authorized.")
+    try:
+        parts      = message.text.split(maxsplit=5)
+        account_id = int(parts[1].strip('<>'))
+        label      = parts[2]
+        email_addr = parts[3]
+        password   = parts[4]
+        service    = parts[5].lower()
+
+        if service not in SUPPORTED_SERVICES:
+            return bot.reply_to(
+                message,
+                f"Unsupported service. Choose from: {', '.join(SUPPORTED_SERVICES)}"
+            )
+
+        update_account(account_id, label, email_addr, password, service)
+        bot.reply_to(
+            message,
+            f"✅ Account `{account_id}` updated.\nLabel: {label} | Service: {service}",
+            parse_mode="Markdown"
+        )
+    except Exception as e:
+        msg_text = (
+            "❌ *Usage:* `/editaccount <acc_id> <label> <email> <app_pass> <service>`\n\n"
+            "*Parameters:*\n"
+            "• `<acc_id>`: The ID of the account to edit (find it via `/listaccounts`)\n"
+            "• `<label>`: New label for the account\n"
+            "• `<email>`: New email for the account\n"
+            "• `<app_pass>`: New 16-character App Password\n"
+            "• `<service>`: One of the supported services (`netflix`, `disney`, `crunchyroll`, `primevideo`)\n\n"
+            "Example: `/editaccount 5 NF1 updated@gmail.com abcd efgh ijkl mnop netflix`"
+        )
+        bot.reply_to(message, msg_text, parse_mode="Markdown")
+        print(f"Error editing account: {e}")
+
+
 @bot.message_handler(commands=['listaccounts'])
 def list_accounts_cmd(message):
     if not is_admin(message.chat.id):
@@ -274,7 +320,7 @@ def delete_account_cmd(message):
     if not is_admin(message.chat.id):
         return bot.reply_to(message, "Not authorized.")
     try:
-        account_id = int(message.text.split()[1])
+        account_id = int(message.text.split()[1].strip('<>'))
         delete_account(account_id)
         bot.reply_to(message, f"Account `{account_id}` deleted.", parse_mode="Markdown")
     except Exception as e:
@@ -319,8 +365,8 @@ def assign_account_cmd(message):
         return bot.reply_to(message, "Not authorized.")
     try:
         parts      = message.text.split()
-        chat_id    = int(parts[1])
-        account_id = int(parts[2])
+        chat_id    = int(parts[1].strip('<>'))
+        account_id = int(parts[2].strip('<>'))
         expiry     = parts[3]
         assign_account(chat_id, account_id, expiry)
         bot.reply_to(
@@ -346,8 +392,8 @@ def revoke_account_cmd(message):
         return bot.reply_to(message, "Not authorized.")
     try:
         parts      = message.text.split()
-        chat_id    = int(parts[1])
-        account_id = int(parts[2])
+        chat_id    = int(parts[1].strip('<>'))
+        account_id = int(parts[2].strip('<>'))
         revoke_account(chat_id, account_id)
         bot.reply_to(
             message,
@@ -407,9 +453,9 @@ def switch_account_cmd(message):
         return bot.reply_to(message, "Not authorized.")
     try:
         parts          = message.text.split()
-        chat_id        = int(parts[1])
-        old_account_id = int(parts[2])
-        new_account_id = int(parts[3])
+        chat_id        = int(parts[1].strip('<>'))
+        old_account_id = int(parts[2].strip('<>'))
+        new_account_id = int(parts[3].strip('<>'))
         switch_user_account(chat_id, old_account_id, new_account_id)
         bot.reply_to(
             message,

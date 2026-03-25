@@ -68,6 +68,18 @@ def list_accounts():
     return rows
 
 
+def update_account(account_id, label, email, app_password, service, imap_server="imap.gmail.com"):
+    conn = sqlite3.connect(DB)
+    c = conn.cursor()
+    c.execute('''
+        UPDATE accounts
+        SET label = ?, email = ?, app_password = ?, service = ?, imap_server = ?
+        WHERE id = ?
+    ''', (label, email, app_password, service.lower(), imap_server, account_id))
+    conn.commit()
+    conn.close()
+
+
 def delete_account(account_id):
     conn = sqlite3.connect(DB)
     c = conn.cursor()
